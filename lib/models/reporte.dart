@@ -16,6 +16,10 @@ class Reporte {
     this.ubicacionAproximada = false,
     this.edificio,
     this.evidencias = const [],
+    this.descripcionEvidencia,
+    this.responsableNombre,
+    this.responsableContacto,
+    this.responsableDeAgenda = false,
     this.sincronizado = false,
   });
 
@@ -42,6 +46,14 @@ class Reporte {
   /// Rutas absolutas de las fotos de evidencia guardadas por la app.
   final List<String> evidencias;
 
+  /// Descripción textual (plan alternativo si no hay fotos).
+  final String? descripcionEvidencia;
+
+  /// Responsable a notificar (de la agenda o capturado a mano).
+  final String? responsableNombre;
+  final String? responsableContacto;
+  final bool responsableDeAgenda;
+
   /// Offline-First: se guarda local y queda pendiente de sincronizar.
   final bool sincronizado;
 
@@ -60,6 +72,10 @@ class Reporte {
         'ubicacionAproximada': ubicacionAproximada,
         'edificio': edificio,
         'evidencias': evidencias,
+        'descripcionEvidencia': descripcionEvidencia,
+        'responsableNombre': responsableNombre,
+        'responsableContacto': responsableContacto,
+        'responsableDeAgenda': responsableDeAgenda,
         'sincronizado': sincronizado,
       };
 
@@ -76,6 +92,10 @@ class Reporte {
         ubicacionAproximada: j['ubicacionAproximada'] as bool? ?? false,
         edificio: j['edificio'] as String?,
         evidencias: (j['evidencias'] as List<dynamic>? ?? []).cast<String>(),
+        descripcionEvidencia: j['descripcionEvidencia'] as String?,
+        responsableNombre: j['responsableNombre'] as String?,
+        responsableContacto: j['responsableContacto'] as String?,
+        responsableDeAgenda: j['responsableDeAgenda'] as bool? ?? false,
         sincronizado: j['sincronizado'] as bool? ?? false,
       );
 }

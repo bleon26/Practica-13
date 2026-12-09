@@ -61,6 +61,17 @@ class DetalleReporteScreen extends StatelessWidget {
                 ),
                 _Dato(Icons.apartment, 'Edificio', r.edificio ?? 'No seleccionado'),
                 _Dato(Icons.notes, 'Observaciones', r.observaciones),
+                if (r.descripcionEvidencia != null)
+                  _Dato(Icons.edit_note, 'Descripción de la evidencia', r.descripcionEvidencia!),
+                _Dato(
+                  Icons.person,
+                  'Responsable a notificar',
+                  r.responsableNombre == null
+                      ? 'No indicado'
+                      : '${r.responsableNombre}'
+                          '${r.responsableContacto != null ? '\n${r.responsableContacto}' : ''}'
+                          '${r.responsableDeAgenda ? '\n(de la agenda)' : '\n(captura manual)'}',
+                ),
                 _Dato(
                   r.sincronizado ? Icons.cloud_done : Icons.cloud_upload,
                   'Sincronización',

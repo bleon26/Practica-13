@@ -51,16 +51,6 @@ class _PermisosScreenState extends State<PermisosScreen> with WidgetsBindingObse
         padding: const EdgeInsets.all(12),
         children: [
           for (final r in Recursos.todos) _Tarjeta(recurso: r, estado: _estados[r.id]),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.photo_library, size: 32),
-              title: const Text('Galería (Photo Picker)'),
-              subtitle: const Text(
-                'Sin permiso: el selector del sistema solo entrega las fotos que tú eliges.',
-              ),
-              trailing: _chip('No requiere', Colors.teal),
-            ),
-          ),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: openAppSettings,

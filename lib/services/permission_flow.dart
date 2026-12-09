@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -25,18 +26,39 @@ extension ResultadoPermisoX on ResultadoPermiso {
 /// Nunca vuelve a pedir automáticamente tras una negativa (anti-patrón
 /// "bucle infinito"): solo se pide cuando el usuario toca la acción.
 class PermissionFlow {
+  static const _canal = MethodChannel('mx.edu.utxj.permisos_app/sdk');
+  static int? _sdkCache;
+
+  /// Versión de Android (API level). En iOS devuelve 0.
+  static Future<int> androidSdk() async {
+    if (!Platform.isAndroid) return 0;
+    return _sdkCache ??= await _canal.invokeMethod<int>('sdkInt') ?? 0;
+  }
+
+  /// Resuelve el permiso real según la versión del SO.
+  /// Android 13+ (API 33) usa READ_MEDIA_IMAGES granular; versiones
+  /// anteriores usan READ_EXTERNAL_STORAGE (Permission.storage).
+  static Future<Permission?> resolverPermiso(RecursoSensible recurso) async {
+    if (recurso.permiso == Permission.photos && Platform.isAndroid) {
+      return await androidSdk() >= 33 ? Permission.photos : Permission.storage;
+    }
+    return recurso.permiso;
+  }
+
   /// Consulta el estado actual sin solicitar nada (para pintar la UI).
   static Future<PermissionStatus> estado(RecursoSensible recurso) async {
-    final permiso = recurso.permiso;
+    final permiso = await resolverPermiso(recurso);
     if (permiso == null) return PermissionStatus.granted; // permiso normal
     return permiso.status;
   }
 
   static Future<ResultadoPermiso> solicitar(
     BuildContext context,
-    RecursoSensible recurso,
-  ) async {
-    final permiso = recurso.permiso;
+    RecursoSensible recurso, {
+    /// false cuando la pantalla muestra su propio panel de alternativas.
+    bool avisar = true,
+  }) async {
+    final permiso = await resolverPermiso(recurso);
 
     // Permisos normales (INTERNET): concedidos automáticamente al instalar.
     if (permiso == null) return ResultadoPermiso.concedido;
@@ -46,7 +68,7 @@ class PermissionFlow {
     if (status.isGranted) return ResultadoPermiso.concedido;
     if (status.isLimited) return ResultadoPermiso.limitado;
     if (status.isPermanentlyDenied || status.isRestricted) {
-      if (context.mounted) gestionarRechazoPermiso(context, recurso);
+      if (avisar && context.mounted) gestionarRechazoPermiso(context, recurso);
       return ResultadoPermiso.bloqueado;
     }
 
@@ -70,11 +92,11 @@ class PermissionFlow {
     if (resultado.isGranted) return ResultadoPermiso.concedido;
     if (resultado.isLimited) return ResultadoPermiso.limitado;
     if (resultado.isPermanentlyDenied || resultado.isRestricted) {
-      if (context.mounted) gestionarRechazoPermiso(context, recurso);
+      if (avisar && context.mounted) gestionarRechazoPermiso(context, recurso);
       return ResultadoPermiso.bloqueado;
     }
     // Rechazo temporal: se reintenta solo en la próxima acción del usuario.
-    if (context.mounted) {
+    if (avisar && context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(

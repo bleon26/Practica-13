@@ -7,12 +7,14 @@ con `permission_handler`: diálogos informativos, manejo de rechazos (temporal y
 
 ## Funciones
 
-| Campo del reporte | Con permiso | Sin permiso |
+| Campo del reporte | Pide permiso | Si no se concede, muestra otra opción |
 |---|---|---|
 | Folio | Escaneo de **QR** (`mobile_scanner`, CAMERA) | Teclear folio |
 | Ubicación | **GPS** (`geolocator`, FINE + COARSE) | Lista de edificios |
 | Observaciones | **Dictado** (`speech_to_text`, RECORD_AUDIO) | Teclado |
-| Evidencias | **Tomar foto** (`image_picker`, CAMERA) | **Galería** con Photo Picker (sin permiso) |
+| Evidencias | **Tomar foto** (`image_picker`, CAMERA) | Galería o descripción por texto |
+| Evidencias | **Galería** (`image_picker`, READ_MEDIA_IMAGES) | Tomar foto o descripción por texto |
+| Responsable | **Contactos** (`flutter_contacts`, READ_CONTACTS) | Nombre y teléfono/correo manual |
 
 Los reportes y sus fotos se guardan en el almacenamiento privado de la app (`path_provider`), en modo
 Offline-First (*pendiente de sincronizar*).
@@ -37,6 +39,7 @@ lib/
 │   ├── permission_flow.dart         # Ciclo de vida: estado → rationale → diálogo → request → respuesta
 │   └── reporte_repository.dart      # Guardado local de reportes y evidencias
 ├── widgets/dialogo_informativo.dart # showDialog educativo ("Ahora no" / "Continuar")
+├── widgets/opcion_alternativa.dart  # Panel "otra opción" cuando se niega un permiso
 └── screens/
     ├── home_screen.dart             # Lista de reportes (no pide permisos al iniciar)
     ├── nuevo_reporte_screen.dart    # Formulario: QR, GPS, dictado, evidencias

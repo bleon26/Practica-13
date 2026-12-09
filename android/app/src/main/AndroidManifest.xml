@@ -16,9 +16,17 @@
     <!-- Dictado de observaciones -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Galería: se usa el Photo Picker del sistema, que NO requiere
-         READ_MEDIA_IMAGES ni READ_EXTERNAL_STORAGE. Declararlos sería un
-         "permiso huérfano" y Google Play restringe READ_MEDIA_IMAGES. -->
+    <!-- Galería (fotos de evidencia). Android 13+ (API 33): permiso granular -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- Android 14+: acceso parcial "Seleccionar fotos" -->
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- Android 12L y anteriores -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- Responsable a notificar (agenda) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
         android:label="Reporte UTXJ"

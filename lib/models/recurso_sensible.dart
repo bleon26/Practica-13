@@ -86,6 +86,36 @@ class Recursos {
     permiso: Permission.microphone,
   );
 
+  static const multimedia = RecursoSensible(
+    id: 'multimedia',
+    nombre: 'Fotos (Galería)',
+    permisoAndroid: 'READ_MEDIA_IMAGES (API 33+) / READ_EXTERNAL_STORAGE (≤ API 32)',
+    icono: Icons.photo_library,
+    funcion: 'Adjuntar fotos de evidencia de la galería',
+    justificacion: 'Adjuntar fotografías existentes como evidencia visual de la incidencia.',
+    planAlternativo: 'Tomar la foto con la cámara o describir la evidencia por texto.',
+    tituloDialogo: 'Acceso a tus Fotos',
+    mensajeDialogo:
+        'Necesitamos acceso a tus imágenes para que adjuntes fotos de evidencia al reporte. '
+        'En Android 14+ puedes permitir solo algunas fotos (acceso granular).',
+    permiso: Permission.photos,
+  );
+
+  static const contactos = RecursoSensible(
+    id: 'contactos',
+    nombre: 'Contactos',
+    permisoAndroid: 'READ_CONTACTS',
+    icono: Icons.contacts,
+    funcion: 'Elegir al responsable a notificar',
+    justificacion: 'Seleccionar de la agenda al responsable del área que recibirá el aviso del reporte.',
+    planAlternativo: 'Captura manual del nombre y teléfono/correo del responsable.',
+    tituloDialogo: 'Acceso a Contactos',
+    mensajeDialogo:
+        'Leeremos tu agenda solo para que elijas al responsable que recibirá el aviso del reporte. '
+        'No subimos ni almacenamos tus contactos.',
+    permiso: Permission.contacts,
+  );
+
   static const internet = RecursoSensible(
     id: 'internet',
     nombre: 'Internet',
@@ -100,6 +130,6 @@ class Recursos {
     permiso: null,
   );
 
-  static const peligrosos = [camara, ubicacion, microfono];
+  static const peligrosos = [camara, ubicacion, microfono, multimedia, contactos];
   static const todos = [...peligrosos, internet];
 }

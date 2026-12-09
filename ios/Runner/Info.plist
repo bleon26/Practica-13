@@ -12,7 +12,9 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Convertimos tu voz en texto para llenar las observaciones del reporte.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Adjunta fotos de evidencia al reporte. Solo se usan las fotos que tú eliges.</string>
+	<string>Accedemos a tus fotos para que adjuntes imágenes de evidencia al reporte.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Leemos tu agenda solo para que elijas al responsable que recibirá el aviso del reporte.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

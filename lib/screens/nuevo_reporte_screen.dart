@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../models/recurso_sensible.dart';
 import '../models/reporte.dart';
 import '../services/permission_flow.dart';
 import '../services/reporte_repository.dart';
+import '../widgets/opcion_alternativa.dart';
 import 'qr_scanner_screen.dart';
 
 const categorias = [
@@ -34,9 +36,9 @@ const maxEvidencias = 5;
 
 /// Formulario para levantar un reporte de incidencia.
 ///
-/// Cada campo tiene vía automática (con permiso, pedido en el momento justo)
-/// y vía manual siempre disponible, así el reporte se puede completar aunque
-/// el usuario rechace todos los permisos.
+/// Cada botón PIDE SU PERMISO en el momento de usarse (flujo de 5 pasos). Si
+/// el usuario no lo concede, se le muestra un panel con la opción
+/// alternativa, así el reporte siempre se puede completar.
 class NuevoReporteScreen extends StatefulWidget {
   const NuevoReporteScreen({super.key});
 
@@ -48,8 +50,13 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   final _form = GlobalKey<FormState>();
   final _folio = TextEditingController();
   final _observaciones = TextEditingController();
+  final _descEvidencia = TextEditingController();
+  final _respNombre = TextEditingController();
+  final _respContacto = TextEditingController();
   final _folioFocus = FocusNode();
   final _obsFocus = FocusNode();
+  final _descFocus = FocusNode();
+  final _respFocus = FocusNode();
   final _picker = ImagePicker();
   final _voz = SpeechToText();
 
@@ -61,16 +68,20 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   bool _buscandoGps = false;
   bool _escuchando = false;
   bool _guardando = false;
+  bool _mostrarDescripcion = false;
+  bool _respDeAgenda = false;
   String _textoPrevioDictado = '';
   final List<String> _evidencias = [];
 
   @override
   void dispose() {
     _voz.stop();
-    _folio.dispose();
-    _observaciones.dispose();
-    _folioFocus.dispose();
-    _obsFocus.dispose();
+    for (final c in [_folio, _observaciones, _descEvidencia, _respNombre, _respContacto]) {
+      c.dispose();
+    }
+    for (final f in [_folioFocus, _obsFocus, _descFocus, _respFocus]) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -80,12 +91,29 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
       ..showSnackBar(SnackBar(content: Text(texto), action: accion));
   }
 
+  void _enfocar(FocusNode nodo) => Future.delayed(
+        const Duration(milliseconds: 250),
+        () => mounted ? nodo.requestFocus() : null,
+      );
+
   // ───────────────────────── QR (CAMERA) ─────────────────────────
   Future<void> _escanearQr() async {
-    final r = await PermissionFlow.solicitar(context, Recursos.camara);
+    final r = await PermissionFlow.solicitar(context, Recursos.camara, avisar: false);
     if (!mounted) return;
     if (!r.permitido) {
-      _folioFocus.requestFocus(); // plan alternativo: teclear folio
+      await mostrarOpcionesAlternativas(
+        context,
+        recurso: Recursos.camara,
+        resultado: r,
+        opciones: [
+          OpcionAlternativa(
+            icono: Icons.keyboard,
+            titulo: 'Escribir el folio manualmente',
+            subtitulo: 'Viene impreso debajo del código QR',
+            accion: () => _enfocar(_folioFocus),
+          ),
+        ],
+      );
       return;
     }
     final valor = await Navigator.push<String>(
@@ -94,7 +122,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
     );
     if (!mounted) return;
     if (valor == null) {
-      _folioFocus.requestFocus();
+      _enfocar(_folioFocus);
       return;
     }
     setState(() {
@@ -105,15 +133,57 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   }
 
   // ───────────────────────── GPS (LOCATION) ─────────────────────────
+  Future<void> _elegirEdificio() async {
+    final elegido = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Selecciona el edificio en el campus',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            ),
+            for (final e in edificios)
+              ListTile(
+                leading: const Icon(Icons.apartment),
+                title: Text(e),
+                trailing: e == _edificio ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(ctx, e),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (elegido != null && mounted) setState(() => _edificio = elegido);
+  }
+
   Future<void> _obtenerGps() async {
-    final r = await PermissionFlow.solicitar(context, Recursos.ubicacion);
+    final r = await PermissionFlow.solicitar(context, Recursos.ubicacion, avisar: false);
     if (!mounted) return;
-    if (!r.permitido) return; // plan alternativo: lista de edificios (siempre visible)
+    if (!r.permitido) {
+      await mostrarOpcionesAlternativas(
+        context,
+        recurso: Recursos.ubicacion,
+        resultado: r,
+        opciones: [
+          OpcionAlternativa(
+            icono: Icons.apartment,
+            titulo: 'Seleccionar el edificio manualmente',
+            subtitulo: 'Elige dónde ocurrió la incidencia',
+            accion: _elegirEdificio,
+          ),
+        ],
+      );
+      return;
+    }
 
     if (!await Geolocator.isLocationServiceEnabled()) {
       if (!mounted) return;
       _aviso(
-        'El GPS del teléfono está apagado.',
+        'El GPS del teléfono está apagado. Actívalo o selecciona el edificio.',
         accion: SnackBarAction(label: 'Activar', onPressed: Geolocator.openLocationSettings),
       );
       return;
@@ -142,7 +212,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
           _aproximada = precision == LocationAccuracyStatus.reduced;
         });
       }
-    } catch (e) {
+    } catch (_) {
       // Permiso revocado entre la verificación y el uso: nunca crashear.
       if (mounted) _aviso('Ubicación no disponible. Selecciona el edificio manualmente.');
     } finally {
@@ -157,10 +227,21 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
       setState(() => _escuchando = false);
       return;
     }
-    final r = await PermissionFlow.solicitar(context, Recursos.microfono);
+    final r = await PermissionFlow.solicitar(context, Recursos.microfono, avisar: false);
     if (!mounted) return;
     if (!r.permitido) {
-      _obsFocus.requestFocus(); // plan alternativo: teclado
+      await mostrarOpcionesAlternativas(
+        context,
+        recurso: Recursos.microfono,
+        resultado: r,
+        opciones: [
+          OpcionAlternativa(
+            icono: Icons.keyboard,
+            titulo: 'Escribir las observaciones con el teclado',
+            accion: () => _enfocar(_obsFocus),
+          ),
+        ],
+      );
       return;
     }
     final disponible = await _voz.initialize(
@@ -176,7 +257,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
     if (!mounted) return;
     if (!disponible) {
       _aviso('El reconocimiento de voz no está disponible. Escribe las observaciones.');
-      _obsFocus.requestFocus();
+      _enfocar(_obsFocus);
       return;
     }
     final locale = await _voz.systemLocale();
@@ -200,13 +281,38 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   }
 
   // ───────────────────────── EVIDENCIAS ─────────────────────────
+  void _describirEvidencia() {
+    setState(() => _mostrarDescripcion = true);
+    _enfocar(_descFocus);
+  }
+
   /// Foto con la cámara: requiere CAMERA. Si la app declara CAMERA y no está
   /// concedido, ACTION_IMAGE_CAPTURE lanza SecurityException, por eso se
   /// verifica SIEMPRE con el flujo antes de abrir la cámara.
   Future<void> _tomarFoto() async {
     if (_evidencias.length >= maxEvidencias) return;
-    final r = await PermissionFlow.solicitar(context, Recursos.camara);
-    if (!mounted || !r.permitido) return; // alternativa: galería
+    final r = await PermissionFlow.solicitar(context, Recursos.camara, avisar: false);
+    if (!mounted) return;
+    if (!r.permitido) {
+      await mostrarOpcionesAlternativas(
+        context,
+        recurso: Recursos.camara,
+        resultado: r,
+        opciones: [
+          OpcionAlternativa(
+            icono: Icons.photo_library,
+            titulo: 'Adjuntar una foto de la galería',
+            accion: _desdeGaleria,
+          ),
+          OpcionAlternativa(
+            icono: Icons.edit_note,
+            titulo: 'Describir la evidencia por texto',
+            accion: _describirEvidencia,
+          ),
+        ],
+      );
+      return;
+    }
     try {
       final foto = await _picker.pickImage(
         source: ImageSource.camera,
@@ -219,31 +325,121 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
     }
   }
 
-  /// Galería: usa el Photo Picker del sistema (Android 13+ / iOS 14+), que da
-  /// acceso granular SOLO a las fotos elegidas y NO requiere permiso.
+  /// Galería: pide READ_MEDIA_IMAGES (Android 13+) o READ_EXTERNAL_STORAGE
+  /// (Android ≤ 12). En Android 14+ el usuario puede conceder acceso
+  /// limitado ("Seleccionar fotos"), que también se acepta.
   Future<void> _desdeGaleria() async {
     final restantes = maxEvidencias - _evidencias.length;
     if (restantes <= 0) return;
-    final fotos = await _picker.pickMultiImage(
-      imageQuality: 70,
-      maxWidth: 1600,
-      limit: restantes > 1 ? restantes : null,
+    final r = await PermissionFlow.solicitar(context, Recursos.multimedia, avisar: false);
+    if (!mounted) return;
+    if (!r.permitido) {
+      await mostrarOpcionesAlternativas(
+        context,
+        recurso: Recursos.multimedia,
+        resultado: r,
+        opciones: [
+          OpcionAlternativa(
+            icono: Icons.photo_camera,
+            titulo: 'Tomar la foto con la cámara',
+            accion: _tomarFoto,
+          ),
+          OpcionAlternativa(
+            icono: Icons.edit_note,
+            titulo: 'Describir la evidencia por texto',
+            subtitulo: 'Enviar el reporte sin foto',
+            accion: _describirEvidencia,
+          ),
+        ],
+      );
+      return;
+    }
+    try {
+      final fotos = await _picker.pickMultiImage(
+        imageQuality: 70,
+        maxWidth: 1600,
+        limit: restantes > 1 ? restantes : null,
+      );
+      if (!mounted || fotos.isEmpty) return;
+      setState(() => _evidencias.addAll(fotos.take(restantes).map((f) => f.path)));
+    } catch (_) {
+      if (mounted) _aviso('No se pudo abrir la galería. Describe la evidencia por texto.');
+    }
+  }
+
+  // ───────────────────────── RESPONSABLE (READ_CONTACTS) ─────────────────────────
+  Future<void> _elegirContacto() async {
+    final r = await PermissionFlow.solicitar(context, Recursos.contactos, avisar: false);
+    if (!mounted) return;
+    if (!r.permitido) {
+      await mostrarOpcionesAlternativas(
+        context,
+        recurso: Recursos.contactos,
+        resultado: r,
+        opciones: [
+          OpcionAlternativa(
+            icono: Icons.person_add_alt,
+            titulo: 'Escribir nombre y teléfono/correo',
+            accion: () => _enfocar(_respFocus),
+          ),
+        ],
+      );
+      return;
+    }
+    List<Contact> contactos;
+    try {
+      contactos = await FlutterContacts.getAll(
+        properties: {ContactProperty.phone, ContactProperty.email},
+      );
+    } catch (_) {
+      if (mounted) _aviso('No se pudo leer la agenda. Escribe los datos del responsable.');
+      _enfocar(_respFocus);
+      return;
+    }
+    if (!mounted) return;
+    contactos = contactos.where((c) => (c.displayName ?? '').trim().isNotEmpty).toList()
+      ..sort((a, b) => a.displayName!.toLowerCase().compareTo(b.displayName!.toLowerCase()));
+    final elegido = await showModalBottomSheet<Contact>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _SelectorContacto(contactos: contactos),
     );
-    if (!mounted || fotos.isEmpty) return;
-    setState(() => _evidencias.addAll(fotos.take(restantes).map((f) => f.path)));
+    if (elegido == null || !mounted) return;
+    final dato = elegido.emails.isNotEmpty
+        ? elegido.emails.first.address
+        : (elegido.phones.isNotEmpty ? elegido.phones.first.number : '');
+    setState(() {
+      _respNombre.text = elegido.displayName ?? '';
+      _respContacto.text = dato;
+      _respDeAgenda = true;
+    });
   }
 
   // ───────────────────────── GUARDAR ─────────────────────────
   Future<void> _guardar() async {
     if (_escuchando) await _voz.stop();
-    if (!_form.currentState!.validate()) return;
+    if (!mounted || !_form.currentState!.validate()) return;
     if (_posicion == null && _edificio == null) {
-      _aviso('Agrega la ubicación: usa el GPS o selecciona el edificio.');
+      await mostrarOpcionesAlternativas(
+        context,
+        recurso: Recursos.ubicacion,
+        resultado: ResultadoPermiso.denegado,
+        opciones: [
+          OpcionAlternativa(
+              icono: Icons.my_location, titulo: 'Usar el GPS', accion: _obtenerGps),
+          OpcionAlternativa(
+              icono: Icons.apartment,
+              titulo: 'Seleccionar el edificio manualmente',
+              accion: _elegirEdificio),
+        ],
+      );
       return;
     }
     setState(() => _guardando = true);
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final rutas = await ReporteRepository.guardarEvidencias(id, _evidencias);
+    String? limpio(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final reporte = Reporte(
       id: id,
       fecha: DateTime.now(),
@@ -257,6 +453,10 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
       ubicacionAproximada: _aproximada,
       edificio: _edificio,
       evidencias: rutas,
+      descripcionEvidencia: limpio(_descEvidencia),
+      responsableNombre: limpio(_respNombre),
+      responsableContacto: limpio(_respContacto),
+      responsableDeAgenda: _respDeAgenda,
     );
     await ReporteRepository.guardar(reporte);
     if (!mounted) return;
@@ -273,7 +473,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // 1. FOLIO
+            // 1. FOLIO ───────────────────────────────
             Text('1. Equipo / folio', style: t.titleMedium),
             const SizedBox(height: 8),
             TextFormField(
@@ -308,45 +508,46 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
               validator: (v) => v == null ? 'Selecciona una categoría' : null,
             ),
 
-            // 2. UBICACIÓN
+            // 2. UBICACIÓN ───────────────────────────────
             const SizedBox(height: 24),
             Text('2. Ubicación', style: t.titleMedium),
             const SizedBox(height: 8),
             Card(
-              child: ListTile(
-                leading: _buscandoGps
-                    ? const SizedBox(
-                        width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
-                    : Icon(_posicion == null ? Icons.location_off : Icons.location_on),
-                title: Text(_posicion == null
-                    ? 'Sin coordenadas GPS'
-                    : '${_posicion!.latitude.toStringAsFixed(6)}, '
-                        '${_posicion!.longitude.toStringAsFixed(6)}'),
-                subtitle: _posicion == null
-                    ? const Text('Opcional si seleccionas el edificio')
-                    : Text('Precisión ±${_posicion!.accuracy.toStringAsFixed(0)} m'
-                        '${_aproximada ? ' · Ubicación aproximada' : ' · Ubicación precisa'}'),
-                trailing: FilledButton.tonal(
-                  onPressed: _buscandoGps ? null : _obtenerGps,
-                  child: Text(_posicion == null ? 'Usar GPS' : 'Actualizar'),
-                ),
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: _buscandoGps
+                        ? const SizedBox(
+                            width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
+                        : Icon(_posicion == null ? Icons.location_off : Icons.location_on),
+                    title: Text(_posicion == null
+                        ? 'Sin coordenadas GPS'
+                        : '${_posicion!.latitude.toStringAsFixed(6)}, '
+                            '${_posicion!.longitude.toStringAsFixed(6)}'),
+                    subtitle: _posicion == null
+                        ? null
+                        : Text('Precisión ±${_posicion!.accuracy.toStringAsFixed(0)} m'
+                            '${_aproximada ? ' · Ubicación aproximada' : ' · Ubicación precisa'}'),
+                    trailing: FilledButton.tonal(
+                      onPressed: _buscandoGps ? null : _obtenerGps,
+                      child: Text(_posicion == null ? 'Usar GPS' : 'Actualizar'),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.apartment),
+                    title: Text(_edificio ?? 'Edificio no seleccionado'),
+                    subtitle: const Text('Selección manual'),
+                    trailing: TextButton(
+                      onPressed: _elegirEdificio,
+                      child: Text(_edificio == null ? 'Elegir' : 'Cambiar'),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _edificio,
-              decoration: const InputDecoration(
-                labelText: 'Edificio / área (selección manual)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.apartment),
-              ),
-              items: [
-                for (final e in edificios) DropdownMenuItem(value: e, child: Text(e)),
-              ],
-              onChanged: (v) => setState(() => _edificio = v),
             ),
 
-            // 3. OBSERVACIONES
+            // 3. OBSERVACIONES ───────────────────────────────
             const SizedBox(height: 24),
             Text('3. Observaciones', style: t.titleMedium),
             const SizedBox(height: 8),
@@ -371,7 +572,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
                   (v == null || v.trim().length < 5) ? 'Describe la incidencia (mín. 5 caracteres)' : null,
             ),
 
-            // 4. EVIDENCIAS
+            // 4. EVIDENCIAS ───────────────────────────────
             const SizedBox(height: 24),
             Text('4. Evidencias (${_evidencias.length}/$maxEvidencias)', style: t.titleMedium),
             const SizedBox(height: 8),
@@ -424,6 +625,65 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
                 ),
               ),
             ],
+            if (_mostrarDescripcion) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descEvidencia,
+                focusNode: _descFocus,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Descripción de la evidencia (sin foto)',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.edit_note),
+                ),
+              ),
+            ] else
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _describirEvidencia,
+                  icon: const Icon(Icons.edit_note),
+                  label: const Text('Describir evidencia por texto'),
+                ),
+              ),
+
+            // 5. RESPONSABLE ───────────────────────────────
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(child: Text('5. Responsable a notificar', style: t.titleMedium)),
+                FilledButton.tonalIcon(
+                  onPressed: _elegirContacto,
+                  icon: const Icon(Icons.contacts),
+                  label: const Text('Contactos'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _respNombre,
+              focusNode: _respFocus,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (_) => _respDeAgenda = false,
+              decoration: InputDecoration(
+                labelText: 'Nombre del responsable (opcional)',
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.person),
+                helperText: _respDeAgenda ? 'Elegido de la agenda' : null,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _respContacto,
+              keyboardType: TextInputType.emailAddress,
+              onChanged: (_) => _respDeAgenda = false,
+              decoration: const InputDecoration(
+                labelText: 'Teléfono o correo',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.alternate_email),
+              ),
+            ),
 
             const SizedBox(height: 32),
             FilledButton.icon(
@@ -438,6 +698,64 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Lista de contactos con búsqueda (solo se abre con READ_CONTACTS concedido).
+class _SelectorContacto extends StatefulWidget {
+  const _SelectorContacto({required this.contactos});
+  final List<Contact> contactos;
+
+  @override
+  State<_SelectorContacto> createState() => _SelectorContactoState();
+}
+
+class _SelectorContactoState extends State<_SelectorContacto> {
+  String _filtro = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final lista = widget.contactos
+        .where((c) => c.displayName!.toLowerCase().contains(_filtro.toLowerCase()))
+        .toList();
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.75,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              autofocus: false,
+              decoration: const InputDecoration(
+                hintText: 'Buscar responsable',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (v) => setState(() => _filtro = v),
+            ),
+          ),
+          Expanded(
+            child: lista.isEmpty
+                ? const Center(child: Text('No hay contactos'))
+                : ListView.builder(
+                    itemCount: lista.length,
+                    itemBuilder: (_, i) {
+                      final c = lista[i];
+                      final sub = c.emails.isNotEmpty
+                          ? c.emails.first.address
+                          : (c.phones.isNotEmpty ? c.phones.first.number : 'Sin datos');
+                      return ListTile(
+                        leading: CircleAvatar(child: Text(c.displayName!.characters.first)),
+                        title: Text(c.displayName!),
+                        subtitle: Text(sub),
+                        onTap: () => Navigator.pop(context, c),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }

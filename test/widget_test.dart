@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permisos_app/models/recurso_sensible.dart';
 import 'package:permisos_app/models/reporte.dart';
+import 'package:permisos_app/services/permission_flow.dart';
 import 'package:permisos_app/widgets/dialogo_informativo.dart';
+import 'package:permisos_app/widgets/opcion_alternativa.dart';
 
 Widget _host(void Function(BuildContext) onTap) => MaterialApp(
       home: Builder(
@@ -82,5 +84,29 @@ void main() {
     expect(copia.sincronizado, isFalse); // Offline-First
     expect(copia.tieneGps, isTrue);
     expect(formatearFecha(copia.fecha), '08/12/2026 17:30');
+  });
+
+  testWidgets('Si el permiso se niega se muestra la opción alternativa', (tester) async {
+    var manual = false;
+    await tester.pumpWidget(_host((c) => mostrarOpcionesAlternativas(
+          c,
+          recurso: Recursos.multimedia,
+          resultado: ResultadoPermiso.bloqueado,
+          opciones: [
+            OpcionAlternativa(
+              icono: Icons.edit_note,
+              titulo: 'Describir la evidencia por texto',
+              accion: () => manual = true,
+            ),
+          ],
+        )));
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Permiso de Fotos (Galería) bloqueado'), findsOneWidget);
+    expect(find.text('Abrir Ajustes y activar el permiso'), findsOneWidget);
+    await tester.tap(find.text('Describir la evidencia por texto'));
+    await tester.pumpAndSettle();
+    expect(manual, isTrue);
   });
 }
