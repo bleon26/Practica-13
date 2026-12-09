@@ -37,21 +37,22 @@ class RecursoSensible {
   final Permission? permiso;
 }
 
-/// Catálogo de recursos usados por la app (principio de mínimo privilegio:
-/// solo lo que tiene una función real dentro del reporte de incidencias).
+/// Catálogo de recursos usados por el formulario de reporte (principio de
+/// mínimo privilegio: solo lo que tiene una función real en el reporte).
 class Recursos {
   static const camara = RecursoSensible(
     id: 'camara',
     nombre: 'Cámara',
     permisoAndroid: 'CAMERA',
     icono: Icons.qr_code_scanner,
-    funcion: 'Escanear QR del activo',
-    justificacion: 'Escaneo del código QR del equipo o aula para identificar el folio del reporte.',
-    planAlternativo: 'Ingreso manual del folio.',
+    funcion: 'Escanear QR y tomar fotos de evidencia',
+    justificacion:
+        'Escaneo del código QR del equipo/aula para obtener el folio y captura de fotos de evidencia.',
+    planAlternativo: 'Ingreso manual del folio; adjuntar foto desde la galería.',
     tituloDialogo: 'Acceso a Cámara Requerido',
     mensajeDialogo:
-        'Necesitamos la cámara para escanear el código QR del equipo y llenar el folio automáticamente. '
-        'Solo se usa mientras la pantalla de escaneo está abierta y no se guardan fotos.',
+        'Necesitamos la cámara para escanear el código QR del equipo y para tomar fotos de evidencia. '
+        'Solo se usa mientras tienes abierta esa función.',
     permiso: Permission.camera,
   );
 
@@ -59,13 +60,13 @@ class Recursos {
     id: 'ubicacion',
     nombre: 'Ubicación (GPS)',
     permisoAndroid: 'ACCESS_FINE_LOCATION + ACCESS_COARSE_LOCATION',
-    icono: Icons.location_on,
+    icono: Icons.my_location,
     funcion: 'Geolocalizar el reporte',
-    justificacion: 'Adjuntar coordenadas al reporte para que mantenimiento encuentre el lugar de la incidencia.',
-    planAlternativo: 'Selección manual del edificio en un mapa/lista.',
+    justificacion: 'Adjuntar coordenadas al reporte para que mantenimiento ubique la incidencia.',
+    planAlternativo: 'Selección manual del edificio en la lista del campus.',
     tituloDialogo: 'Acceso a Ubicación',
     mensajeDialogo:
-        'Usamos tu ubicación solo al crear el reporte, para indicar dónde ocurrió la incidencia. '
+        'Usamos tu ubicación solo en este momento, para indicar dónde ocurrió la incidencia. '
         'Puedes elegir "Aproximada" si no quieres compartir la ubicación exacta. Nunca se usa en segundo plano.',
     permiso: Permission.locationWhenInUse,
   );
@@ -81,38 +82,8 @@ class Recursos {
     tituloDialogo: 'Acceso al Micrófono',
     mensajeDialogo:
         'El micrófono permite dictar las observaciones del reporte en lugar de escribirlas. '
-        'Solo graba mientras mantienes activo el botón de dictado.',
+        'Solo escucha mientras el botón de dictado está activo.',
     permiso: Permission.microphone,
-  );
-
-  static const multimedia = RecursoSensible(
-    id: 'multimedia',
-    nombre: 'Multimedia (Galería)',
-    permisoAndroid: 'READ_MEDIA_IMAGES (API 33+) / READ_EXTERNAL_STORAGE (≤ API 32)',
-    icono: Icons.photo_library,
-    funcion: 'Adjuntar fotos de evidencia',
-    justificacion: 'Adjuntar fotografías existentes como evidencia visual de la incidencia.',
-    planAlternativo: 'Enviar el reporte sin foto (descripción textual).',
-    tituloDialogo: 'Acceso a tus Fotos',
-    mensajeDialogo:
-        'Necesitamos acceso a tus imágenes para que puedas adjuntar una foto de evidencia. '
-        'En Android 14+ puedes elegir solo algunas fotos (acceso granular).',
-    permiso: Permission.photos,
-  );
-
-  static const contactos = RecursoSensible(
-    id: 'contactos',
-    nombre: 'Contactos',
-    permisoAndroid: 'READ_CONTACTS',
-    icono: Icons.contacts,
-    funcion: 'Notificar a un responsable',
-    justificacion: 'Seleccionar de la agenda al responsable del área para notificarle el reporte.',
-    planAlternativo: 'Captura manual del nombre y correo.',
-    tituloDialogo: 'Acceso a Contactos',
-    mensajeDialogo:
-        'Leeremos tu agenda solo para que elijas al responsable que recibirá el aviso. '
-        'No subimos ni almacenamos tus contactos.',
-    permiso: Permission.contacts,
   );
 
   static const internet = RecursoSensible(
@@ -122,13 +93,13 @@ class Recursos {
     icono: Icons.cloud_sync,
     funcion: 'Sincronizar reportes',
     justificacion: 'Sincronización de los reportes con la API en la nube.',
-    planAlternativo: 'Modo Offline-First local (se guarda y sincroniza después).',
+    planAlternativo: 'Modo Offline-First: el reporte se guarda local y queda pendiente de sincronizar.',
     tituloDialogo: '',
     mensajeDialogo: '',
     tipo: TipoPermiso.normal,
     permiso: null,
   );
 
-  static const peligrosos = [camara, ubicacion, microfono, multimedia, contactos];
+  static const peligrosos = [camara, ubicacion, microfono];
   static const todos = [...peligrosos, internet];
 }

@@ -6,36 +6,62 @@
 
 ## 1. Descripción de la aplicación
 
-*Reporte UTXJ* permite a alumnos y personal levantar reportes de incidencias en el campus (equipo dañado,
-aula sin proyector, fugas, etc.). Cada reporte puede incluir un folio del equipo, la ubicación,
-observaciones, una foto de evidencia y el responsable al que se notifica.
+*Reporte UTXJ* permite levantar **reportes de incidencias** en el campus (equipo dañado, proyector
+que no enciende, fugas, etc.). Cada reporte contiene:
 
-Cada dato tiene **una forma automática** (que usa un recurso sensible) y **una forma manual**
-(que no requiere permisos). Así la app cumple el **principio de mínimo privilegio** y nunca se
-bloquea si el usuario rechaza un permiso.
+| Campo | Vía automática (con permiso) | Vía manual (sin permiso) |
+|---|---|---|
+| Folio del equipo | Escaneo del **código QR** con la cámara | Teclear el folio |
+| Ubicación | Coordenadas **GPS** | Elegir el edificio de una lista |
+| Observaciones | **Dictado por voz** | Teclado |
+| Evidencias | **Tomar foto** con la cámara | Elegir fotos de la **galería** (Photo Picker, sin permiso) |
+
+Los reportes se guardan en el almacenamiento privado de la app (`reportes.json` y la carpeta
+`evidencias/`), en modo **Offline-First**: quedan como *"Pendiente de sincronizar"*.
+
+Cada campo se puede llenar sin conceder ningún permiso. Así la app cumple el **principio de mínimo
+privilegio** y la **Guía 5.1.1 de Apple** (no bloquear el flujo por falta de permiso).
 
 ## 2. Matriz de permisos
 
 | Permiso (Android) | Permiso iOS (Info.plist) | Tipo | Justificación funcional | Momento de solicitud | Plan ante rechazo |
 |---|---|---|---|---|---|
-| `CAMERA` | `NSCameraUsageDescription` | **Peligroso** | Escaneo de códigos QR del equipo/aula para obtener el folio | Al tocar **"Escanear QR del activo"** | Ingreso manual de folio |
-| `ACCESS_FINE_LOCATION` + `ACCESS_COARSE_LOCATION` | `NSLocationWhenInUseUsageDescription` | **Peligroso** | Geolocalización del reporte para que mantenimiento ubique la incidencia | Al tocar **"Geolocalizar el reporte"** | Selección manual del edificio en el mapa/lista |
-| `RECORD_AUDIO` | `NSMicrophoneUsageDescription` | **Peligroso** | Dictado de observaciones | Al tocar **"Dictar observaciones"** | Entrada por teclado |
-| `READ_MEDIA_IMAGES` (API 33+), `READ_MEDIA_VISUAL_USER_SELECTED` (API 34+), `READ_EXTERNAL_STORAGE` (≤ API 32) | `NSPhotoLibraryUsageDescription` | **Peligroso** | Adjuntar foto de evidencia desde la galería (acceso granular) | Al tocar **"Adjuntar fotos de evidencia"** | Reporte sin foto, con descripción textual |
-| `READ_CONTACTS` | `NSContactsUsageDescription` | **Peligroso** | Elegir de la agenda al responsable a notificar | Al tocar **"Notificar a un responsable"** | Captura manual de nombre y correo |
-| `INTERNET` | — (no requiere) | **Normal** | Sincronización con la API en la nube | Concedido automáticamente al instalar | Modo Offline-First local |
+| `CAMERA` | `NSCameraUsageDescription` | **Peligroso** | Escaneo de códigos QR para obtener el folio y captura de fotos de evidencia | Al tocar el ícono **QR** del folio o **"Tomar foto"** | Ingreso manual del folio; adjuntar foto desde la galería |
+| `ACCESS_FINE_LOCATION` + `ACCESS_COARSE_LOCATION` | `NSLocationWhenInUseUsageDescription` | **Peligroso** | Geolocalización del reporte | Al tocar **"Usar GPS"** | Selección manual del edificio |
+| `RECORD_AUDIO` | `NSMicrophoneUsageDescription` + `NSSpeechRecognitionUsageDescription` | **Peligroso** | Dictado de observaciones | Al tocar el **micrófono** de Observaciones | Entrada por teclado |
+| `INTERNET` | — | **Normal** | Sincronización con la API en la nube | Automático al instalar | Modo Offline-First local |
+| `ACCESS_NETWORK_STATE` | — | **Normal** | Lo agrega la librería de Google (`datatransport`) que usa el escáner ML Kit de `mobile_scanner` | Automático al instalar | No aplica (solo consulta si hay red) |
+
+### Galería sin permiso: Photo Picker
+
+Para adjuntar fotos existentes se usa el **Photo Picker** del sistema (`image_picker` →
+`pickMultiImage`). En Android 13+ e iOS 14+ el usuario elige las fotos y la app **solo recibe esas
+fotos**: es el acceso granular más estricto posible y **no requiere permiso**.
 
 ### Permisos que deliberadamente **no** se declaran
 
 | Permiso | Motivo |
 |---|---|
-| `ACCESS_BACKGROUND_LOCATION` | La ubicación solo se usa con la app abierta. Pedirla exige aprobación previa en Google Play y no tiene justificación. |
-| `WRITE_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE` | La app solo lee imágenes; no escribe en almacenamiento compartido. |
-| `NSUserTrackingUsageDescription` (ATT) | La app no rastrea al usuario entre apps. |
+| `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE` | El Photo Picker no los necesita. Google Play solo permite `READ_MEDIA_IMAGES` a apps cuyo propósito principal sea gestionar fotos. Declararlo sería un **permiso huérfano**. |
+| `ACCESS_BACKGROUND_LOCATION` | La ubicación solo se usa con el formulario abierto. |
+| `WRITE_EXTERNAL_STORAGE` | Las evidencias se guardan en el directorio privado de la app. |
+| `READ_CONTACTS` | No hay función que lo use. |
+| `NSUserTrackingUsageDescription` (ATT) | La app no rastrea al usuario. |
+
+Verificación del APK final con `aapt dump permissions`:
+
+```
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.CAMERA'
+uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'
+uses-permission: name='android.permission.ACCESS_FINE_LOCATION'
+uses-permission: name='android.permission.RECORD_AUDIO'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+```
 
 ## 3. Clasificación: normales vs. peligrosos
 
-| Criterio | Normales (INTERNET) | Peligrosos (CAMERA, LOCATION, RECORD_AUDIO, READ_MEDIA_IMAGES, READ_CONTACTS) |
+| Criterio | Normales (INTERNET, ACCESS_NETWORK_STATE) | Peligrosos (CAMERA, LOCATION, RECORD_AUDIO) |
 |---|---|---|
 | Nivel de riesgo | Bajo impacto en privacidad | Acceso a datos sensibles |
 | Otorgamiento | Automático al instalar | Aprobación manual en ejecución |
@@ -43,39 +69,43 @@ bloquea si el usuario rechaza un permiso.
 
 ## 4. Flujo implementado (ciclo de vida del runtime permission)
 
-Implementado en [`lib/services/permission_flow.dart`](../lib/services/permission_flow.dart):
+Implementado en [`lib/services/permission_flow.dart`](../lib/services/permission_flow.dart) y usado por
+cada botón del formulario ([`lib/screens/nuevo_reporte_screen.dart`](../lib/screens/nuevo_reporte_screen.dart)):
 
-1. **Verificar estado** — `await permiso.status`. Si ya está concedido, se ejecuta la función directamente.
+1. **Verificar estado** — `await permiso.status`. Si ya está concedido, se abre el hardware directamente.
 2. **Evaluar rationale** — `shouldShowRequestRationale` detecta si el usuario ya lo rechazó antes (Android).
-3. **Diálogo educativo** — `AlertDialog` de Material 3 que explica el beneficio, con **"Ahora no"** (sin coerción) y **"Continuar"**. Si hubo un rechazo previo, añade un aviso con la alternativa disponible.
+3. **Diálogo educativo** — `AlertDialog` que explica el beneficio, con **"Ahora no"** y **"Continuar"**. Si hubo un rechazo previo, añade un aviso con la alternativa.
 4. **Prompt del sistema** — `await permiso.request()`.
 5. **Manejar respuesta**:
-   - `isGranted` / `isLimited` → se abre la función completa.
-   - `isDenied` (rechazo temporal) → SnackBar informativo y **plan alternativo**. Se reintenta solo cuando el usuario vuelve a tocar la acción.
-   - `isPermanentlyDenied` / `isRestricted` → SnackBar *"Permiso bloqueado. Habilítalo en Ajustes"* con la acción **Ajustes** (`openAppSettings()`) y **plan alternativo**.
+   - Concedido → se abre el escáner QR, el GPS, el dictado o la cámara.
+   - Rechazo temporal → SnackBar con la alternativa; el cursor pasa al campo manual.
+   - Rechazo permanente → SnackBar *"Permiso bloqueado. Habilítalo en Ajustes"* con la acción **Ajustes** (`openAppSettings()`).
+
+### Protección contra crash
+
+- Android lanza `SecurityException` si una app que declara `CAMERA` abre la cámara del sistema
+  (`ACTION_IMAGE_CAPTURE`) sin tener el permiso. Por eso **"Tomar foto" siempre pasa primero por el flujo**.
+- El GPS está envuelto en `try/catch`. Si el permiso se revoca entre la verificación y el uso, o si el
+  GPS está apagado, se avisa al usuario (con la acción **Activar**) y se usa la lista de edificios.
 
 ## 5. Caso especial: ubicación en Android 12+
 
-- Se declaran **FINE y COARSE juntas**, como exige Android 12+.
-- Se pide `Permission.locationWhenInUse`; el usuario puede elegir **"Aproximada"** (~3 km), que basta para ubicar el edificio. La app acepta ambas precisiones.
+- Se declaran **FINE y COARSE juntas**.
+- Si el usuario elige **"Aproximada"**, `Geolocator.getLocationAccuracy()` devuelve `reduced`. El reporte
+  guarda las coordenadas con la etiqueta *"Ubicación aproximada"* y su precisión (±m). Ambas se aceptan.
 
 ## 6. Configuración iOS
 
-- **Info.plist:** *Purpose Strings* para cámara, ubicación, micrófono, fotos y contactos. Sin ellos iOS cierra la app al pedir el permiso.
-- **Podfile:** las macros `PERMISSION_CAMERA`, `PERMISSION_LOCATION_WHENINUSE`, `PERMISSION_MICROPHONE`, `PERMISSION_PHOTOS` y `PERMISSION_CONTACTS` compilan **solo** el código de los permisos usados. Así se evitan rechazos en App Store por APIs sensibles sin uso.
-- iOS muestra el prompt nativo **una sola vez**; después solo se puede guiar a Ajustes, y el flujo lo hace con `isPermanentlyDenied`.
+- **Info.plist:** *Purpose Strings* para cámara, ubicación, micrófono, reconocimiento de voz y fotos.
+- **Podfile:** solo `PERMISSION_CAMERA`, `PERMISSION_LOCATION_WHENINUSE` y `PERMISSION_MICROPHONE`.
+  El resto del código de `permission_handler` no se compila.
 
 ## 7. Anti-patrones evitados
 
 | Anti-patrón | Cómo se evita |
 |---|---|
-| Avalancha al iniciar | `HomeScreen` **no pide nada** al abrir; solo consulta y muestra estados. |
-| Bucle infinito de solicitud | Nunca se vuelve a pedir automáticamente; solo cuando el usuario toca la acción. |
-| Permisos huérfanos | Cada permiso del Manifest tiene una función en la app (verificado con `aapt dump permissions`). |
-| Crash por revocación | El estado se vuelve a consultar en cada uso y al volver a la app (`didChangeAppLifecycleState.resumed`). Sin permiso, se usa el modo alternativo. |
-| Bloquear el flujo (Guía 5.1.1 de Apple) | Cada función tiene un modo alternativo y el reporte se puede completar sin conceder ningún permiso. |
-
-## 8. Cumplimiento en tiendas
-
-- **Google Play — Data Safety:** se declara la recolección de ubicación aproximada/precisa (opcional, para la función de la app), fotos (opcional) y contactos (no se transmiten; solo se leen en el dispositivo). No hay ubicación en segundo plano.
-- **Apple App Store:** *Purpose Strings* específicos, sin bloqueo del flujo (5.1.1) y sin rastreo (ATT no aplica).
+| Avalancha al iniciar | La pantalla principal solo lista reportes; no pide nada. |
+| Bucle infinito | Solo se pide cuando el usuario toca el botón de la función. |
+| Permisos huérfanos | Se eliminaron `READ_MEDIA_IMAGES` y `READ_CONTACTS`; cada permiso restante tiene una función. |
+| Crash por revocación | Verificación antes de cada uso, `try/catch` en el hardware y estado recalculado al volver de Ajustes. |
+| Bloquear el flujo | Todo reporte se puede completar con las vías manuales. |

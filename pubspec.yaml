@@ -36,6 +36,11 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   permission_handler: ^13.1.1
+  mobile_scanner: ^7.5.0
+  geolocator: ^14.2.0
+  image_picker: ^1.2.4
+  speech_to_text: ^7.5.0
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

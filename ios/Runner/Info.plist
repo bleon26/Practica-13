@@ -4,15 +4,15 @@
 <dict>
 	<!-- Purpose Strings (obligatorios: sin ellos iOS cierra la app al pedir el permiso) -->
 	<key>NSCameraUsageDescription</key>
-	<string>Usamos la cámara para escanear el código QR del equipo y llenar el folio del reporte.</string>
+	<string>Usamos la cámara para escanear el código QR del equipo y para tomar fotos de evidencia del reporte.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Usamos tu ubicación solo al crear un reporte, para indicar dónde ocurrió la incidencia.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Usamos el micrófono para que puedas dictar las observaciones del reporte.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Convertimos tu voz en texto para llenar las observaciones del reporte.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Accedemos a tus fotos para que adjuntes una imagen de evidencia al reporte.</string>
-	<key>NSContactsUsageDescription</key>
-	<string>Leemos tu agenda solo para que elijas al responsable que recibirá el aviso del reporte.</string>
+	<string>Adjunta fotos de evidencia al reporte. Solo se usan las fotos que tú eliges.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

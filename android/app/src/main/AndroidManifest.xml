@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- PELIGROSOS (runtime): se piden solo al usar la función. -->
-    <!-- Escaneo de códigos QR -->
+    <!-- Escaneo de códigos QR (folio) y fotos de evidencia -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -16,17 +16,9 @@
     <!-- Dictado de observaciones -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Multimedia granular: Android 13+ (API 33) -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <!-- Android 14+: acceso parcial "seleccionar fotos" -->
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
-    <!-- Android 12L y anteriores -->
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-
-    <!-- Selección del responsable a notificar -->
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Galería: se usa el Photo Picker del sistema, que NO requiere
+         READ_MEDIA_IMAGES ni READ_EXTERNAL_STORAGE. Declararlos sería un
+         "permiso huérfano" y Google Play restringe READ_MEDIA_IMAGES. -->
 
     <application
         android:label="Reporte UTXJ"
@@ -66,6 +58,10 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- speech_to_text: visibilidad del servicio de reconocimiento de voz (Android 11+) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

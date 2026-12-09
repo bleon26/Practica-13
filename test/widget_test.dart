@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permisos_app/models/recurso_sensible.dart';
+import 'package:permisos_app/models/reporte.dart';
 import 'package:permisos_app/widgets/dialogo_informativo.dart';
 
 Widget _host(void Function(BuildContext) onTap) => MaterialApp(
@@ -53,5 +56,31 @@ void main() {
       expect(r.mensajeDialogo, isNotEmpty);
     }
     expect(Recursos.internet.tipo, TipoPermiso.normal);
+  });
+
+  test('Reporte se serializa y deserializa sin perder datos', () {
+    final original = Reporte(
+      id: '1',
+      fecha: DateTime(2026, 12, 8, 17, 30),
+      folio: 'UTXJ-LAB-0421',
+      origenFolio: 'QR',
+      categoria: 'Equipo de cómputo',
+      observaciones: 'El proyector no enciende',
+      latitud: 20.2786,
+      longitud: -97.9585,
+      precisionMetros: 12,
+      ubicacionAproximada: true,
+      edificio: 'Docencia I',
+      evidencias: const ['/data/evidencias/1_0.jpg'],
+    );
+    final copia = Reporte.fromJson(jsonDecode(jsonEncode(original.toJson())) as Map<String, dynamic>);
+    expect(copia.folio, original.folio);
+    expect(copia.origenFolio, 'QR');
+    expect(copia.latitud, original.latitud);
+    expect(copia.ubicacionAproximada, isTrue);
+    expect(copia.evidencias, original.evidencias);
+    expect(copia.sincronizado, isFalse); // Offline-First
+    expect(copia.tieneGps, isTrue);
+    expect(formatearFecha(copia.fecha), '08/12/2026 17:30');
   });
 }
