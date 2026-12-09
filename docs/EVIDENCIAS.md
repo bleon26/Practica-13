@@ -3,18 +3,6 @@
 Dispositivo de prueba: **Motorola moto g54 5G · Android 15 (API 35)**
 Fecha: 08 / 12 / 2026
 
-Las capturas se guardan en `docs/evidencias/`. Para capturar desde la PC con el teléfono conectado:
-
-```bash
-adb exec-out screencap -p > docs/evidencias/NN_nombre.png
-```
-
-Para repetir las pruebas desde cero (sin permisos y sin reportes):
-
-```bash
-adb shell pm clear mx.edu.utxj.permisos_app
-```
-
 ## A. Pruebas automatizadas
 
 ```
@@ -31,32 +19,31 @@ flutter test      → 00:01 +5: All tests passed!
 | Si el permiso se niega se muestra la opción alternativa (y "Abrir Ajustes" si está bloqueado) | ✅ |
 | `aapt dump permissions` del APK: solo los permisos de la matriz | ✅ |
 
-## B. Pruebas manuales en el dispositivo
+## B. Pruebas en el dispositivo
 
-| # | Escenario | Pasos | Resultado esperado | Captura |
-|---|---|---|---|---|
-| 01 | Inicio sin avalancha | Abrir la app recién instalada | Lista vacía *"Aún no hay reportes"*; ningún prompt | `01_inicio.png` |
-| 02 | Formulario | **Nuevo reporte** | Secciones: Folio (QR), Ubicación (GPS / edificio), Observaciones (micrófono), Evidencias (foto / galería), Responsable (contactos) | `02_formulario.png` |
-| 03 | Diálogo educativo | Tocar el ícono **QR** | *"Acceso a Cámara Requerido"* con **Ahora no / Continuar** | `03_dialogo_camara.png` |
-| 04 | **"Ahora no" → otra opción** | Tocar **Ahora no** | Panel *"Sin acceso a Cámara"* con **Escribir el folio manualmente** | `04_alternativa_qr.png` |
-| 05 | Prompt nativo | QR → **Continuar** | Diálogo del sistema Android | `05_prompt_camara.png` |
-| 06 | **Aprobado: QR** | **Mientras se usa la app** → apuntar a un QR | Se abre el escáner y el folio se llena (*"Leído desde código QR"*) | `06_qr.png`, `06b_folio_qr.png` |
-| 07 | **Rechazado: GPS** | **Usar GPS** → Continuar → **No permitir** | Panel *"Sin acceso a Ubicación (GPS)"* con **Seleccionar el edificio manualmente** | `07_gps_rechazado.png` |
-| 08 | Rationale | **Usar GPS** otra vez | El diálogo muestra *"Antes rechazaste este permiso…"* | `08_rationale.png` |
-| 09 | Ubicación aproximada | Continuar → **Aproximada** → Mientras se usa la app | Coordenadas con *"±… m · Ubicación aproximada"* | `09_gps_aproximada.png` |
-| 10 | Dictado | **Micrófono** → Continuar → Permitir → hablar | El texto aparece en Observaciones | `10_dictado.png` |
-| 11 | Foto de evidencia | **Tomar foto** | Se abre la cámara y aparece la miniatura | `11_foto.png` |
-| 12 | **Galería: pide permiso** | **Galería** → Continuar | Prompt *"¿Permitir acceso a fotos?"* con *Seleccionar fotos / Permitir todo / No permitir* | `12_prompt_fotos.png` |
-| 13 | **Galería rechazada → otra opción** | **No permitir** | Panel *"Sin acceso a Fotos (Galería)"* con **Tomar la foto con la cámara** y **Describir la evidencia por texto** | `13_alternativa_galeria.png` |
-| 14 | Acceso limitado (Android 14+) | Galería → **Seleccionar fotos** | Se aceptan solo las fotos elegidas | `14_fotos_limitado.png` |
-| 15 | **Contactos: pide permiso** | **Contactos** → Continuar → Permitir | Lista de la agenda con buscador; nombre y dato se llenan (*"Elegido de la agenda"*) | `15_contactos.png` |
-| 16 | **Contactos rechazados → otra opción** | (tras `pm clear`) Contactos → Continuar → **No permitir** | Panel con **Escribir nombre y teléfono/correo** | `16_alternativa_contactos.png` |
-| 17 | **Rechazo permanente** | Rechazar un permiso dos veces y volver a tocar su botón | Panel *"Permiso de … bloqueado"* con la opción alternativa y **Abrir Ajustes y activar el permiso** | `17_bloqueado.png` |
-| 18 | **Ir a Ajustes** | Tocar **Abrir Ajustes…** | Se abre *Información de la app → Permisos* | `18_ajustes.png` |
-| 19 | Guardar reporte | **Guardar reporte** | SnackBar *"Reporte … guardado. Pendiente de sincronizar."* y el reporte aparece en la lista | `19_guardado.png` |
-| 20 | Detalle | Tocar el reporte | Folio (QR/Manual), coordenadas, edificio, observaciones, fotos y responsable | `20_detalle.png` |
-| 21 | Reporte 100 % manual | **Ahora no** en todo → llenar a mano → Guardar | El reporte se guarda sin conceder ningún permiso | `21_reporte_manual.png` |
-| 22 | Estado de permisos | Ícono 🛡 de la pantalla principal | Chips Concedido / Limitado / Bloqueado / Automático | `22_permisos.png` |
+Se instaló el APK de release y se probó cada flujo partiendo de todos los permisos revocados.
+
+| # | Escenario | Resultado | Captura |
+|---|---|---|---|
+| 01 | Abrir la app por primera vez | Lista vacía; ningún permiso solicitado | [01_inicio.jpg](evidencias/01_inicio.jpg) |
+| 02 | Nuevo reporte | Formulario con un botón por permiso | [02_formulario.jpg](evidencias/02_formulario.jpg) |
+| 03 | Tocar el ícono QR | Diálogo *"Acceso a Cámara Requerido"* | [03_dialogo_camara.jpg](evidencias/03_dialogo_camara.jpg) |
+| 04 | "Ahora no" en la cámara | Panel con *"Escribir el folio manualmente"* | [04_alternativa_qr.jpg](evidencias/04_alternativa_qr.jpg) |
+| 05 | Tocar "Usar GPS" | Diálogo *"Acceso a Ubicación"* (menciona "Aproximada") | [05_dialogo_ubicacion.jpg](evidencias/05_dialogo_ubicacion.jpg) |
+| 06 | No conceder la ubicación | Panel con *"Seleccionar el edificio manualmente"* | [06_alternativa_gps.jpg](evidencias/06_alternativa_gps.jpg) |
+| 07 | Tocar el micrófono | Diálogo *"Acceso al Micrófono"* | [07_dialogo_microfono.jpg](evidencias/07_dialogo_microfono.jpg) |
+| 08 | No conceder el micrófono | Panel con *"Escribir las observaciones con el teclado"* | [08_alternativa_microfono.jpg](evidencias/08_alternativa_microfono.jpg) |
+| 09 | Tocar "Galería" | Diálogo *"Acceso a tus Fotos"* | [09_dialogo_fotos.jpg](evidencias/09_dialogo_fotos.jpg) |
+| 10 | No conceder las fotos | Panel con *"Tomar la foto con la cámara"* y *"Describir la evidencia por texto"* | [10_alternativa_galeria.jpg](evidencias/10_alternativa_galeria.jpg) |
+| 11 | Tocar "Contactos" | Diálogo *"Acceso a Contactos"* | [11_dialogo_contactos.jpg](evidencias/11_dialogo_contactos.jpg) |
+| 12 | No conceder los contactos | Panel con *"Escribir nombre y teléfono/correo"* | [12_alternativa_contactos.jpg](evidencias/12_alternativa_contactos.jpg) |
+| 13 | Guardar el reporte | Reporte *230353 · Eléctrico* en la lista, con ubicación y "Pendiente de sincronizar" | [13_reporte_guardado.jpg](evidencias/13_reporte_guardado.jpg) |
+
+Para repetir las pruebas desde cero:
+
+```bash
+adb shell pm clear mx.edu.utxj.permisos_app
+```
 
 ## C. Conclusión
 
